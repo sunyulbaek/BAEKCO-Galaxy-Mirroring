@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAEKCO Galaxy Mirroring — 갤럭시 폰을 PC에서, 케이블 없이</title>
+<meta name="description" content="갤럭시 폰 화면을 맥·윈도우 PC에서 더블클릭 한 번으로 무선 미러링. 무료 · 오픈소스. © 2027 BAEKCODE · Developed by Sunyul Baek">
+<meta property="og:title" content="BAEKCO Galaxy Mirroring">
+<meta property="og:description" content="갤럭시 폰을 PC에서 — 더블클릭 한 번으로, 케이블 없이. macOS · Windows 무료">
+<meta property="og:image" content="https://sunyulbaek.github.io/BAEKCO-Galaxy-Mirroring/assets/icon.png">
+<link rel="icon" href="assets/favicon.png">
+<style>
+:root{
+  --bg:#0a0e28; --bg2:#111640; --card:rgba(255,255,255,.045); --line:rgba(255,255,255,.10);
+  --text:#eef2ff; --muted:#a9b3d9; --accent:#5aa9ff; --accent2:#8b5cf6; --cyan:#82ebff; --ok:#4ade80; --warn:#fbbf24;
+  --radius:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Segoe UI","Malgun Gothic",sans-serif;
+  background:radial-gradient(1200px 700px at 85% -10%,rgba(90,169,255,.22),transparent 60%),
+             radial-gradient(900px 600px at -10% 30%,rgba(139,92,246,.20),transparent 60%),var(--bg);
+  color:var(--text);line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);background:rgba(10,14,40,.72);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:14px;height:62px}
+nav img{width:30px;height:30px}
+nav b{font-weight:800;letter-spacing:.2px}
+nav .links{margin-left:auto;display:flex;gap:22px;font-size:14px}
+nav .links a{color:var(--muted)} nav .links a:hover{color:var(--text);text-decoration:none}
+@media(max-width:760px){nav .links{display:none}}
+
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center;padding:84px 24px 64px}
+@media(max-width:860px){.hero{grid-template-columns:1fr;text-align:center}.hero .shot{order:-1}}
+.badge{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--cyan);border:1px solid rgba(130,235,255,.35);
+  padding:6px 12px;border-radius:999px;background:rgba(130,235,255,.06)}
+h1{font-size:clamp(36px,5.4vw,60px);line-height:1.12;margin:18px 0 16px;font-weight:850;letter-spacing:-1px}
+h1 .grad{background:linear-gradient(90deg,#7cc4ff,#a78bfa 55%,#82ebff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--muted);max-width:560px}
+@media(max-width:860px){.lead{margin:0 auto}}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin:30px 0 14px}
+@media(max-width:860px){.cta{justify-content:center}}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;font-weight:700;font-size:16px;
+  border:1px solid var(--line);color:var(--text);background:var(--card);transition:.15s}
+.btn:hover{text-decoration:none;transform:translateY(-1px);border-color:rgba(255,255,255,.25)}
+.btn.primary{background:linear-gradient(135deg,#3b82f6,#7c3aed);border:none;box-shadow:0 10px 30px rgba(91,98,246,.35)}
+.btn svg{width:20px;height:20px;fill:currentColor}
+.small{font-size:13px;color:var(--muted)}
+.credit-line{margin-top:18px;font-size:13px;color:var(--muted)}
+.credit-line b{color:var(--text)}
+
+.shot{position:relative;display:flex;justify-content:center}
+.shot .glow{position:absolute;inset:10% 15%;background:radial-gradient(circle,rgba(90,169,255,.45),transparent 65%);filter:blur(40px)}
+.shot img{position:relative;width:min(300px,70vw);border-radius:22px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px var(--line)}
+.shot .appicon{position:absolute;width:110px;left:-6px;bottom:30px;border-radius:0;box-shadow:none;filter:drop-shadow(0 16px 30px rgba(0,0,0,.5))}
+@media(max-width:860px){.shot .appicon{left:calc(50% - 210px)}}
+
+section{padding:70px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-.5px;margin-bottom:10px}
+.sub{color:var(--muted);margin-bottom:34px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+.card .ico{font-size:26px;margin-bottom:8px}
+.card h3{font-size:17px;margin-bottom:6px}
+.card p{color:var(--muted);font-size:15px}
+
+.split{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+.os{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:26px}
+.os h3{display:flex;align-items:center;gap:10px;font-size:20px;margin-bottom:14px}
+.os h3 svg{width:22px;height:22px;fill:currentColor}
+ol.steps{counter-reset:s;list-style:none}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 40px;color:var(--muted)}
+ol.steps li b{color:var(--text)}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:26px;height:26px;border-radius:50%;
+  background:linear-gradient(135deg,#3b82f6,#7c3aed);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+code,kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;background:rgba(255,255,255,.08);
+  border:1px solid var(--line);padding:2px 7px;border-radius:7px;color:#dbe4ff}
+pre{background:#070a1f;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;margin:8px 0 4px}
+pre code{background:none;border:none;padding:0;font-size:13.5px}
+
+.showcase{display:grid;grid-template-columns:.8fr 1.2fr;gap:30px;align-items:center}
+@media(max-width:860px){.showcase{grid-template-columns:1fr}}
+.showcase img{width:100%;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 1px var(--line)}
+.flow{display:flex;flex-direction:column;gap:10px}
+.flow div{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.flow span{flex:none;font-weight:800;color:var(--cyan);width:26px}
+.flow p{color:var(--muted);font-size:15px} .flow p b{color:var(--text)}
+
+table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:rgba(255,255,255,.06);font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+tr:last-child td{border-bottom:none}
+td.ok{color:var(--ok);font-weight:700;white-space:nowrap} td.no{color:#f87171;font-weight:700;white-space:nowrap}
+
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+summary{cursor:pointer;padding:16px 18px;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted);font-weight:400;font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details .body{padding:0 18px 18px;color:var(--muted)}
+details .body b{color:var(--text)}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:2px}
+.tag.mac{background:rgba(255,255,255,.1);color:#fff}.tag.win{background:rgba(59,130,246,.2);color:#93c5fd}
+
+.note{border-left:3px solid var(--warn);background:rgba(251,191,36,.07);padding:14px 16px;border-radius:0 12px 12px 0;color:var(--muted);margin-top:18px}
+.note b{color:var(--text)}
+
+footer{border-top:1px solid var(--line);padding:46px 0 60px;text-align:center;color:var(--muted);font-size:14px}
+footer img{width:56px;margin-bottom:10px}
+footer .brand{font-size:16px;color:var(--text);font-weight:800;letter-spacing:.3px}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <img src="assets/icon.png" alt=""><b>BAEKCO Galaxy Mirroring</b>
+  <div class="links">
+    <a href="#features">특징</a><a href="#install">설치</a><a href="#how">사용법</a><a href="#usb">USB 설정</a><a href="#faq">문제 해결</a>
+    <a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring">GitHub</a>
+  </div>
+</div></nav>
+
+<header class="wrap hero">
+  <div>
+    <span class="badge">● 무료 · 오픈소스 · macOS &amp; Windows</span>
+    <h1>갤럭시 폰을 PC에서,<br><span class="grad">케이블 없이.</span></h1>
+    <p class="lead">아이콘 더블클릭 한 번이면 갤럭시 화면이 맥·윈도우에 뜹니다. 마우스로 터치하고, 키보드로 입력하고, 문자도 PC에서 바로 확인하세요.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/releases/latest/download/BAEKCO-Galaxy-Mirroring-macOS.zip">
+        <svg viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
+        macOS 다운로드</a>
+      <a class="btn" href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/releases/latest/download/BAEKCO-Galaxy-Mirroring-Windows.zip">
+        <svg viewBox="0 0 24 24"><path d="M3 5.5l7.4-1v7.1H3V5.5zm0 13l7.4 1v-7H3v6zm8.2 1.1L21 21v-8.4h-9.8v7zm0-15.2v7.2H21V3l-9.8 1.4z"/></svg>
+        Windows 다운로드</a>
+    </div>
+    <p class="small">Apple Silicon · Intel Mac (macOS 13+) / Windows 10 · 11 &nbsp;·&nbsp; Galaxy (Android 11+ 권장)</p>
+    <p class="credit-line">© 2027 <b>BAEKCODE (백코드)</b> · Developed by <b>Sunyul Baek</b></p>
+  </div>
+  <div class="shot">
+    <div class="glow"></div>
+    <img src="assets/screenshot-mirroring.png" alt="맥에서 갤럭시 화면을 미러링한 모습">
+    <img class="appicon" src="assets/icon.png" alt="앱 아이콘">
+  </div>
+</header>
+
+<section id="features"><div class="wrap">
+  <h2>왜 BAEKCO Galaxy Mirroring?</h2>
+  <p class="sub">개발자들이 쓰는 빠른 미러링 엔진(scrcpy)을, 누구나 더블클릭으로 쓸 수 있게 다듬었습니다.</p>
+  <div class="grid">
+    <div class="card"><div class="ico">⚡</div><h3>원클릭 무선 연결</h3><p>아이콘 더블클릭이면 끝. 연결 순서·재시도·IP 저장을 앱이 알아서 처리합니다.</p></div>
+    <div class="card"><div class="ico">📡</div><h3>Wi-Fi 바뀌어도 자동 탐색</h3><p>집 ↔ 카페 ↔ 회사, 폰 IP가 달라져도 같은 네트워크 안에서 폰을 스스로 찾아냅니다.</p></div>
+    <div class="card"><div class="ico">🔌</div><h3>케이블은 처음 한 번만</h3><p>처음에 USB로 한 번 연결하면 무선으로 전환. 그 다음부터는 케이블이 필요 없습니다.</p></div>
+    <div class="card"><div class="ico">🖱️</div><h3>PC에서 그대로 조작</h3><p>마우스로 터치·스크롤, 키보드로 한글 입력. 삼성월렛 세팅·문자 확인도 큰 화면에서.</p></div>
+    <div class="card"><div class="ico">🧠</div><h3>헷갈리는 설정은 자동으로</h3><p>USB 모드가 '파일 전송'이면 '충전 전용'으로 정리하고, macOS 로컬 네트워크 권한도 정상 요청합니다.</p></div>
+    <div class="card"><div class="ico">🔒</div><h3>무료 · 오픈소스 · 로컬 전용</h3><p>화면은 내 PC와 폰 사이에서만 오갑니다. 외부 서버·계정·광고 없음.</p></div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>설치</h2>
+  <p class="sub">한 번만 설치하면, 그 다음부터는 아이콘 하나로 끝.</p>
+  <div class="split">
+    <div class="os">
+      <h3><svg viewBox="0 0 24 24"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.2 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>macOS</h3>
+      <ol class="steps">
+        <li><b>엔진 설치</b> — 터미널에 한 줄씩 붙여넣기 (<a href="https://brew.sh/ko/">Homebrew</a> 필요)
+          <pre><code>brew install scrcpy
+brew install --cask android-platform-tools</code></pre></li>
+        <li><b>앱 받기</b> — <a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/releases/latest/download/BAEKCO-Galaxy-Mirroring-macOS.zip">macOS zip</a> 압축 해제 → <b>응용 프로그램</b> 폴더로 이동</li>
+        <li><b>처음 열기</b> — 앱을 <kbd>우클릭 → 열기</kbd> (개인 개발 앱이라 첫 실행만 확인이 필요합니다)</li>
+        <li><b>Dock에 고정</b> — 실행 중 Dock 아이콘 우클릭 → <kbd>옵션 → Dock에 유지</kbd></li>
+      </ol>
+    </div>
+    <div class="os">
+      <h3><svg viewBox="0 0 24 24"><path d="M3 5.5l7.4-1v7.1H3V5.5zm0 13l7.4 1v-7H3v6zm8.2 1.1L21 21v-8.4h-9.8v7zm0-15.2v7.2H21V3l-9.8 1.4z"/></svg>Windows</h3>
+      <ol class="steps">
+        <li><b>앱 받기</b> — <a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/releases/latest/download/BAEKCO-Galaxy-Mirroring-Windows.zip">Windows zip</a> 압축 해제</li>
+        <li><b>설치</b> — <code>Install.bat</code> 더블클릭 → 바탕화면·시작 메뉴에 아이콘 생성<br><span class="small">"Windows의 PC 보호" 창이 뜨면 <kbd>추가 정보 → 실행</kbd></span></li>
+        <li><b>엔진 자동 설치</b> — 첫 실행 때 scrcpy(공식 오픈소스, 약 10MB)를 자동으로 내려받습니다</li>
+        <li><b>작업 표시줄 고정</b> — 아이콘 우클릭 → <kbd>작업 표시줄에 고정</kbd></li>
+        <li><b>드라이버</b> — 케이블 연결 시 폰이 안 잡히면 <a href="https://developer.samsung.com/android-usb-driver">삼성 USB 드라이버</a> 설치</li>
+      </ol>
+    </div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>처음 한 번만 — 폰 설정</h2>
+  <p class="sub">앱을 처음 열면 같은 안내가 화면에 나옵니다. 그대로 따라 하세요.</p>
+  <div class="showcase">
+    <img src="assets/screenshot-welcome.png" alt="첫 실행 안내 화면">
+    <div class="flow">
+      <div><span>01</span><p><b>개발자 옵션 켜기</b><br>폰 설정 → 휴대전화 정보 → 소프트웨어 정보 → <b>빌드번호를 7번 탭</b></p></div>
+      <div><span>02</span><p><b>USB 디버깅 켜기</b><br>설정 → 개발자 옵션 → <b>USB 디버깅</b> ON</p></div>
+      <div><span>03</span><p><b>케이블로 한 번 연결</b><br>폰에 뜨는 <b>[USB 디버깅 허용]</b> 창에서 <b>[이 컴퓨터에서 항상 허용]</b> 체크 → 허용</p></div>
+      <div><span>04</span><p><b>PC 권한 허용</b><br>Mac: <b>로컬 네트워크</b> 허용 창 → [허용] · Windows: 방화벽 창 → <b>[개인 네트워크]</b> 허용</p></div>
+      <div><span>05</span><p><b>케이블 뽑기 🎉</b><br>미러링 창이 뜨면 끝. 이제부터는 <b>같은 Wi-Fi</b>에서 아이콘 더블클릭만 하면 됩니다.</p></div>
+    </div>
+  </div>
+  <div class="note"><b>케이블이 없다면?</b> 폰에서 개발자 옵션 → <b>무선 디버깅</b>을 켜고, 앱의 "폰을 찾지 못했습니다" 창에서 <b>[무선 페어링]</b>을 눌러 화면의 IP·포트와 6자리 코드를 입력하세요. (Android 11+)</div>
+</div></section>
+
+<section id="usb"><div class="wrap">
+  <h2>USB 연결 시 "USB 설정"은 뭘 고르나요?</h2>
+  <p class="sub">케이블을 꽂으면 폰에 USB 모드 선택이 뜹니다. 결론: <b>충전 전용 그대로 두세요.</b></p>
+  <table>
+    <tr><th>폰의 선택지</th><th>미러링에 필요?</th><th>설명</th></tr>
+    <tr><td><b>충전 전용</b> (Charging phone only)</td><td class="ok">✓ 이걸로 충분</td><td>미러링(adb)은 USB 모드와 상관없이 동작합니다.</td></tr>
+    <tr><td>파일 전송 (Transferring files)</td><td class="no">✕ 불필요</td><td>맥은 이 방식(MTP)을 기본 지원하지 않습니다. 앱이 자동으로 충전 전용으로 되돌립니다.</td></tr>
+    <tr><td>USB 테더링 / Android Auto</td><td class="no">✕ 무관</td><td>인터넷 공유·차량용 기능입니다. 미러링과 관계없습니다.</td></tr>
+  </table>
+  <p class="small" style="margin-top:12px">꼭 필요한 건 단 하나 — <b>[USB 디버깅 허용] 창에서 "항상 허용"</b>.</p>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <h2>문제 해결</h2>
+  <p class="sub">안 될 때는 대부분 아래 중 하나입니다.</p>
+
+  <details open><summary>"폰을 찾지 못했습니다"가 떠요</summary><div class="body">
+    ① PC와 폰이 <b>같은 Wi-Fi</b>인지 확인하세요 (폰이 LTE/5G만 쓰고 있으면 안 됩니다).<br>
+    ② 케이블을 <b>한 번 꽂고 [다시 시도]</b> — 무선 모드가 다시 켜집니다. 그 다음 케이블을 뽑아도 됩니다.<br>
+    ③ 회사·학교·카페 Wi-Fi 중에는 기기끼리 통신을 막는 곳(AP 격리)이 있습니다. 이때는 폰 핫스팟에 PC를 연결하거나 케이블로 사용하세요.
+  </div></details>
+
+  <details><summary>폰을 재부팅한 뒤로 무선 연결이 안 돼요</summary><div class="body">
+    안드로이드는 재부팅하면 무선 디버깅 포트(5555)를 닫습니다. <b>케이블을 한 번 꽂고 실행</b>하거나, 폰에서 <b>개발자 옵션 → 무선 디버깅</b>을 켜 두면 앱이 자동으로 찾습니다.
+  </div></details>
+
+  <details><summary>"로컬 네트워크 접근을 막고 있습니다" <span class="tag mac">macOS</span></summary><div class="body">
+    시스템 설정 → 개인정보 보호 및 보안 → <b>로컬 네트워크</b> → <b>BAEKCO Galaxy Mirroring</b>을 켜 주세요. 꺼져 있으면 폰 포트가 열려 있어도 <code>No route to host</code>로 연결이 막힙니다.
+  </div></details>
+
+  <details><summary>"확인되지 않은 개발자" / "Windows의 PC 보호" 경고</summary><div class="body">
+    개인이 만든 무료 앱이라 유료 인증서 서명이 없어서 뜨는 경고입니다.<br>
+    <b>Mac</b>: 앱 우클릭 → 열기 → 열기 (또는 <code>xattr -dr com.apple.quarantine "BAEKCO Galaxy Mirroring.app"</code>)<br>
+    <b>Windows</b>: 추가 정보 → 실행
+  </div></details>
+
+  <details><summary>"Device is unauthorized" / 폰에 허용 창이 안 떠요</summary><div class="body">
+    케이블을 뺐다 다시 꽂고 폰 화면의 [USB 디버깅 허용]을 확인하세요. 안 뜨면 개발자 옵션 → <b>USB 디버깅 권한 승인 취소</b> 후 다시 연결하세요.
+  </div></details>
+
+  <details><summary>케이블을 꽂아도 폰이 인식되지 않아요 <span class="tag win">Windows</span></summary><div class="body">
+    <a href="https://developer.samsung.com/android-usb-driver">삼성 USB 드라이버</a>를 설치하고, 충전 전용이 아닌 <b>데이터 전송이 되는 케이블</b>인지 확인하세요.
+  </div></details>
+
+  <details><summary>은행·결제 앱 화면이 검게 보여요</summary><div class="body">
+    정상입니다. 보안 화면(금융 앱, 비밀번호 입력 등)은 안드로이드가 화면 캡처·미러링을 차단합니다. 그 부분만 폰에서 직접 조작하세요.
+  </div></details>
+
+  <details><summary>창이 너무 크거나 작아요 / 단축키가 있나요?</summary><div class="body">
+    창 모서리를 끌어 크기를 조절하세요. <kbd>⌘/Ctrl + 1</kbd> 실제 크기 · <kbd>⌘/Ctrl + F</kbd> 전체 화면 · <kbd>⌘/Ctrl + O</kbd> 폰 화면 끄기(미러링은 유지) · <kbd>⌘/Ctrl + B</kbd> 뒤로 · <kbd>⌘/Ctrl + H</kbd> 홈.
+  </div></details>
+
+  <details><summary>로그는 어디에 있나요?</summary><div class="body">
+    Mac: <code>~/Library/Logs/BAEKCO-Galaxy-Mirroring.log</code> (앱 메뉴 → 로그 보기)<br>
+    Windows: <code>%LOCALAPPDATA%\BAEKCO Galaxy Mirroring\mirroring.log</code><br>
+    버그 제보는 <a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/issues">GitHub Issues</a>에 로그와 함께 남겨 주세요.
+  </div></details>
+
+  <div class="note"><b>보안 팁</b> — 미러링을 쓰지 않을 때는 폰의 <b>USB 디버깅 / 무선 디버깅을 꺼 두세요.</b> 공용 Wi-Fi에서의 사용은 권장하지 않습니다.</div>
+</div></section>
+
+<footer>
+  <img src="assets/icon.png" alt="">
+  <div class="brand">BAEKCO Galaxy Mirroring</div>
+  <p style="margin:6px 0 14px">© 2027 <b>BAEKCODE (백코드)</b> · Developed by <b>Sunyul Baek</b></p>
+  <p class="small"><a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring">GitHub</a> · <a href="https://github.com/sunyulbaek/BAEKCO-Galaxy-Mirroring/issues">버그 제보 · 기능 제안</a> · MIT License<br>
+  Powered by <a href="https://github.com/Genymobile/scrcpy">scrcpy</a> (Apache-2.0) · Android Platform Tools. Galaxy는 Samsung Electronics의 상표이며 본 프로젝트는 삼성과 무관한 개인 프로젝트입니다.</p>
+</footer>
+</body>
+</html>
