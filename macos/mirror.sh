@@ -149,7 +149,13 @@ case "$S" in *_adb-tls-connect*|*:[0-9]*)
   if [ "$(adb -s "$S" shell getprop service.adb.tcp.port 2>/dev/null | tr -d '\r')" != "$PORT" ]; then
     WIP=$(adb -s "$S" shell ip -f inet addr show wlan0 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2); print $2; exit}')
     adb -s "$S" tcpip "$PORT" >/dev/null 2>&1; sleep 2
-    [ -n "$WIP" ] && adb connect "$WIP:$PORT" >/dev/null 2>&1 && echo "$WIP" > "$CONF"
+    # tcpip 전환 시 폰 adb가 재시작돼 기존(무선 디버깅 포트) 연결이 끊김 → 새 5555 연결로 갈아탐
+    if [ -n "$WIP" ]; then
+      for i in 1 2 3 4 5 6 7 8; do
+        adb connect "$WIP:$PORT" 2>/dev/null | grep -q connected && break; sleep 1
+      done
+      echo "$WIP" > "$CONF"; S="$WIP:$PORT"; echo "switched to $S"
+    fi
   fi ;;
 esac
 
