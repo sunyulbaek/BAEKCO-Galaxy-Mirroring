@@ -14,9 +14,17 @@ let home = FileManager.default.homeDirectoryForCurrentUser.path
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var proc: Process?
+    let photoQueue = DispatchQueue(label: "photos")   // 가져오기는 한 번에 하나씩
+    var needsReset = true                              // 앱 시작 시점을 '새 사진' 기준점으로
+    let photosDir = home + "/Pictures/BAEKCO Galaxy"
+    var autoImport: Bool {
+        get { UserDefaults.standard.object(forKey: "autoImport") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "autoImport") }
+    }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
+        startAutoImport()
         DispatchQueue.global().async {
             self.triggerLocalNetworkPermission()
             self.runMirror()
@@ -72,6 +80,100 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    // ── 사진 가져오기 (폰 → 맥) ──────────────────────────────
+    func script(_ name: String) -> String {
+        let override = home + "/Library/Application Support/BAEKCO Galaxy Mirroring/\(name).sh"
+        return FileManager.default.fileExists(atPath: override)
+            ? override : Bundle.main.path(forResource: name, ofType: "sh")!
+    }
+
+    /// photos.sh 실행 → (가져온 개수, 마지막 파일). 폰이 없으면 nil
+    func runPhotos(_ args: [String]) -> (Int, String)? {
+        let p = Process(); let out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/bash")
+        p.arguments = [script("photos")] + args
+        p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
+        let lines = (String(data: data, encoding: .utf8) ?? "").split(separator: "\n").map(String.init)
+        guard let first = lines.first, let n = Int(first) else { return nil }
+        return (n, lines.count > 1 ? lines[1] : "")
+    }
+
+    func notify(_ text: String) {
+        let a = Process()
+        a.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        a.arguments = ["-e", "display notification \"\(text)\" with title \"\(APP_NAME)\" sound name \"Pop\""]
+        try? a.run()
+    }
+
+    func describe(_ n: Int) -> String {
+        n == 1 ? "사진 1장을 맥으로 가져왔어요 — 클립보드에 복사됨 (⌘V로 바로 붙여넣기)"
+               : "\(n)개를 맥으로 가져왔어요 → 사진 › BAEKCO Galaxy"
+    }
+
+    // 자동 가져오기: 미러링 중 폰에서 찍은 사진·스크린샷이 몇 초 안에 맥으로
+    func startAutoImport() {
+        Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { _ in
+            guard self.autoImport else { return }
+            self.photoQueue.async {
+                if self.needsReset {
+                    if self.runPhotos(["reset"]) != nil { self.needsReset = false }
+                    return
+                }
+                if let (n, _) = self.runPhotos(["new"]), n > 0 { self.notify(self.describe(n)) }
+            }
+        }
+    }
+
+    func manualImport(_ args: [String]) {
+        photoQueue.async {
+            guard let (n, last) = self.runPhotos(args) else {
+                DispatchQueue.main.async { self.alert("폰이 연결되어 있지 않아요.\n먼저 미러링을 연결해 주세요.") }
+                return
+            }
+            if n == 0 { self.notify("새로 가져올 사진이 없어요 (이미 가져온 사진은 건너뜀)"); return }
+            self.notify(self.describe(n))
+            DispatchQueue.main.async {
+                if !last.isEmpty { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: last)]) }
+            }
+        }
+    }
+
+    func alert(_ text: String) {
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert(); a.messageText = APP_NAME; a.informativeText = text; a.runModal()
+    }
+
+    @objc func importNew()    { manualImport(["new"]) }
+    @objc func importToday()  { manualImport(["today"]) }
+    @objc func importRecent() { manualImport(["recent", "20"]) }
+    @objc func openPhotos() {
+        try? FileManager.default.createDirectory(atPath: photosDir, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(URL(fileURLWithPath: photosDir))
+    }
+    @objc func toggleAuto() {
+        autoImport.toggle()
+        if autoImport { needsReset = true }   // 다시 켜면 그 시점부터 새로 찍은 것만
+        buildMenu()
+    }
+
+    func photoMenu() -> NSMenu {
+        let m = NSMenu(title: "사진")
+        let auto = NSMenuItem(title: "자동 가져오기 (새로 찍은 사진·스크린샷)", action: #selector(toggleAuto), keyEquivalent: "")
+        auto.state = autoImport ? .on : .off
+        m.addItem(auto)
+        m.addItem(.separator())
+        m.addItem(withTitle: "새 사진 지금 가져오기", action: #selector(importNew), keyEquivalent: "i")
+        m.addItem(withTitle: "오늘 찍은 사진 모두 가져오기", action: #selector(importToday), keyEquivalent: "I")
+        m.addItem(withTitle: "최근 20개 가져오기", action: #selector(importRecent), keyEquivalent: "")
+        m.addItem(.separator())
+        m.addItem(withTitle: "가져온 사진 폴더 열기", action: #selector(openPhotos), keyEquivalent: "o")
+        let tip = NSMenuItem(title: "맥 → 폰: 파일을 미러링 창에 끌어다 놓기 (폰 Download 폴더)", action: nil, keyEquivalent: "")
+        tip.isEnabled = false; m.addItem(tip)
+        return m
+    }
+
     @objc func showAbout() {
         let credits = NSAttributedString(
             string: "갤럭시 폰을 맥에서 — 더블클릭 한 번으로, 케이블 없이.\n\nPowered by scrcpy · Android Platform Tools\n\(CREDIT)",
@@ -99,12 +201,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         m.addItem(.separator())
         m.addItem(withTitle: "\(APP_NAME) 종료", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = m
+        let photoItem = NSMenuItem(); photoItem.submenu = photoMenu(); main.addItem(photoItem)
         NSApp.mainMenu = main
     }
 
     // Dock 아이콘 우클릭 메뉴
     func applicationDockMenu(_ s: NSApplication) -> NSMenu? {
         let m = NSMenu()
+        for item in photoMenu().items { m.addItem(item.copy() as! NSMenuItem) }
+        m.addItem(.separator())
         m.addItem(withTitle: "정보 (About)", action: #selector(showAbout), keyEquivalent: "")
         m.addItem(withTitle: "사용 설명서", action: #selector(openSite), keyEquivalent: "")
         return m

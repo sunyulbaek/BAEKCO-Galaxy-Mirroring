@@ -19,7 +19,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 # ── macOS ──
 swiftc -O macos/main.swift -o "$APP/Contents/MacOS/BAEKCOGalaxyMirroring"
 cp macos/Info.plist "$APP/Contents/Info.plist"
-cp macos/mirror.sh "$APP/Contents/Resources/mirror.sh"; chmod +x "$APP/Contents/Resources/mirror.sh"
+cp macos/mirror.sh macos/photos.sh "$APP/Contents/Resources/"; chmod +x "$APP/Contents/Resources/"*.sh
 cp assets/window-icon.png "$APP/Contents/Resources/window-icon.png"
 codesign --force --deep -s - "$APP"
 (cd dist && ditto -c -k --keepParent "BAEKCO Galaxy Mirroring.app" "BAEKCO-Galaxy-Mirroring-macOS.zip")
