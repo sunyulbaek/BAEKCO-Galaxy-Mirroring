@@ -14,7 +14,17 @@ MODE="${1:-new}"; N="${2:-20}"
 DEST_ROOT="$HOME/Pictures/BAEKCO Galaxy"
 STATE="$HOME/.baekco-mirroring-photos-last"
 LOG="$HOME/Library/Logs/BAEKCO-Galaxy-Mirroring.log"
+# 가져올 곳: ① 카메라·스크린샷·화면녹화 ② 카톡 대화방에서 받은 사진/영상(앱 저장소, 원본 JPEG/MP4)
+#            ③ 카톡·인스타·라인 등 앱이 '사진' 폴더에 저장한 이미지 (/sdcard/Pictures/<앱>/)
 DIRS="/sdcard/DCIM/Camera /sdcard/DCIM/Screenshots /sdcard/DCIM/Screen\ recordings"
+KAKAO="/sdcard/Android/data/com.kakao.talk/contents"
+
+# 동시에 두 번 돌지 않게 (자동 가져오기 + 수동 실행)
+LOCK="${TMPDIR:-/tmp}/baekco-photos.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  [ -n "$(find "$LOCK" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rm -rf "$LOCK" && mkdir "$LOCK" || { echo 0; exit 0; }
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 # 연결된 폰 1대 고르기 (무선 5555 > USB > 기타)
 SERIAL=$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1}' \
@@ -27,11 +37,21 @@ if [ "$MODE" = baseline ] || [ "$MODE" = reset ]; then
   { [ "$MODE" = reset ] || [ ! -f "$STATE" ]; } && echo "${NOW:-$(date +%s)}" > "$STATE"; echo 0; exit 0
 fi
 
-# 폰의 미디어 목록: "수정시각|경로"
-LIST=$(adb -s "$SERIAL" shell "for d in $DIRS; do [ -d \"\$d\" ] && find \"\$d\" -maxdepth 1 -type f ! -name '.*' -exec stat -c '%Y|%n' {} + 2>/dev/null; done" | tr -d '\r' | sort -n)
+# 'new'는 최근 변경분만 훑어서 빠르게 (4초마다 호출됨)
+SINCE=$(cat "$STATE" 2>/dev/null || echo "$NOW"); AGE=""
+[ "$MODE" = new ] && AGE="-mmin -$(( (${NOW:-0} - SINCE) / 60 + 2 ))"
+MEDIA="\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.heic' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.mp4' -o -iname '*.mov' \\)"
+# 폰의 미디어 목록: "수정시각|경로" (카톡 썸네일은 120KB 이하라 제외)
+LIST=$(adb -s "$SERIAL" shell "
+  for d in $DIRS; do [ -d \"\$d\" ] && find \"\$d\" -maxdepth 1 -type f ! -name '.*' $AGE -exec stat -c '%Y|%n' {} + 2>/dev/null; done
+  [ -d $KAKAO ] && find $KAKAO \\( -path '*/Mg==/*' -o -path '*/Mw==/*' \\) -type f -size +120k $AGE -exec stat -c '%Y|%n' {} + 2>/dev/null
+  find /sdcard/Pictures -mindepth 1 -maxdepth 2 -type f ! -name '.*' $MEDIA $AGE -exec stat -c '%Y|%n' {} + 2>/dev/null
+" | tr -d '\r' | sort -n)
+# 아직 저장 중일 수 있는 3초 이내 파일은 다음 회차에
+LIST=$(echo "$LIST" | awk -F'|' -v n="${NOW:-9999999999}" '$1<=n-3')
 
 case "$MODE" in
-  new)    SINCE=$(cat "$STATE" 2>/dev/null || echo "$NOW"); [ -f "$STATE" ] || echo "$NOW" > "$STATE"
+  new)    [ -f "$STATE" ] || echo "$NOW" > "$STATE"
           SEL=$(echo "$LIST" | awk -F'|' -v s="$SINCE" '$1>s') ;;
   today)  MID=$(adb -s "$SERIAL" shell 'date -d "$(date +%Y-%m-%d) 00:00:00" +%s' 2>/dev/null | tr -d '\r')
           SEL=$(echo "$LIST" | awk -F'|' -v s="${MID:-0}" '$1>=s') ;;
@@ -45,10 +65,27 @@ COUNT=0; LASTFILE=""; MAXT=$(cat "$STATE" 2>/dev/null || echo 0)
 while IFS='|' read -r T P; do
   [ -z "$P" ] && continue
   DAY=$(date -r "$T" +%F); OUT="$DEST_ROOT/$DAY"; mkdir -p "$OUT"
-  F="$OUT/$(basename "$P")"
+  case "$P" in
+    "$KAKAO"/*)   # 카톡 원본은 확장자 없는 해시 이름 → "카톡_시각_해시.jpg" 로
+      H=$(basename "$P" | cut -c1-8)
+      EXIST=$(ls "$OUT"/카톡_*_"$H".* 2>/dev/null | head -1)
+      [ -n "$EXIST" ] && { [ "$T" -gt "$MAXT" ] && MAXT=$T; continue; }
+      F="$OUT/카톡_$(date -r "$T" +%H%M%S)_$H" ;;
+    /sdcard/Pictures/*)
+      APPDIR=$(basename "$(dirname "$P")"); [ "$APPDIR" = Pictures ] && APPDIR=사진폴더
+      F="$OUT/${APPDIR}_$(basename "$P")" ;;
+    *) F="$OUT/$(basename "$P")" ;;
+  esac
   if [ ! -s "$F" ]; then
     # 파일이 아직 쓰이는 중(녹화 등)일 수 있으니 실패하면 다음 회차에 재시도
     adb -s "$SERIAL" pull -a "$P" "$F" >/dev/null 2>&1 || { rm -f "$F"; continue; }
+    case "$P" in "$KAKAO"/*)
+      case "$(file -b --mime-type "$F")" in
+        image/jpeg) mv "$F" "$F.jpg"; F="$F.jpg" ;; image/png) mv "$F" "$F.png"; F="$F.png" ;;
+        image/gif) mv "$F" "$F.gif"; F="$F.gif" ;; image/webp) mv "$F" "$F.webp"; F="$F.webp" ;;
+        video/*) mv "$F" "$F.mp4"; F="$F.mp4" ;; *) rm -f "$F"; continue ;;   # 사진·영상이 아니면 버림
+      esac ;;
+    esac
     COUNT=$((COUNT+1)); LASTFILE="$F"
   fi
   [ "$T" -gt "$MAXT" ] && MAXT=$T

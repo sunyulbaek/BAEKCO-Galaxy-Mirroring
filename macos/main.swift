@@ -160,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func photoMenu() -> NSMenu {
         let m = NSMenu(title: "사진")
-        let auto = NSMenuItem(title: "자동 가져오기 (새로 찍은 사진·스크린샷)", action: #selector(toggleAuto), keyEquivalent: "")
+        let auto = NSMenuItem(title: "자동 가져오기 (새 사진·스크린샷·카톡 사진)", action: #selector(toggleAuto), keyEquivalent: "")
         auto.state = autoImport ? .on : .off
         m.addItem(auto)
         m.addItem(.separator())
