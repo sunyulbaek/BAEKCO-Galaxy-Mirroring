@@ -22,7 +22,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "autoImport") }
     }
 
+    var isDuplicate = false
+
     func applicationDidFinishLaunching(_ n: Notification) {
+        // 앱은 1개만: 이미 실행 중이면 그쪽 창을 앞으로 보내고 조용히 종료 (다른 폴더의 복사본 포함)
+        let me = NSRunningApplication.current
+        if let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "")
+            .first(where: { $0.processIdentifier != me.processIdentifier && !$0.isTerminated }) {
+            isDuplicate = true
+            other.activate(options: [])
+            bringMirrorToFront()
+            NSApp.terminate(nil)
+            return
+        }
         buildMenu()
         startAutoImport()
         DispatchQueue.global().async {
@@ -53,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ? override : Bundle.main.path(forResource: "mirror", ofType: "sh")!
         var env = ProcessInfo.processInfo.environment
         env["APP_ICON"] = Bundle.main.path(forResource: "AppIcon", ofType: "icns") ?? ""
+        env["APP_PID"] = String(ProcessInfo.processInfo.processIdentifier)
         env["SCRCPY_ICON_PATH"] = Bundle.main.path(forResource: "window-icon", ofType: "png") ?? ""
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -65,19 +78,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Dock에서 '종료' → 미러링 창도 함께 닫기
     func applicationWillTerminate(_ n: Notification) {
+        if isDuplicate { return }   // 중복 실행이 종료될 때는 기존 창을 건드리지 않음
+        // 폰을 찾는 중에 닫아도 연결 스크립트가 남아 나중에 창을 띄우지 않도록 먼저 종료
+        if let p = proc, p.isRunning {
+            let pid = p.processIdentifier
+            kill(pid, SIGSTOP)  // 안내 창이 닫혀도 스크립트가 다음 단계로 넘어가지 않게
+            let d = Process()   // 떠 있던 안내 창도 함께 닫기
+            d.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+            d.arguments = ["-P", String(pid), "-x", "osascript"]
+            try? d.run(); d.waitUntilExit()
+            p.terminate(); kill(pid, SIGCONT)
+        }
         let k = Process()
         k.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
-        k.arguments = ["-x", "scrcpy"]
+        k.arguments = ["-f", "scrcpy .*--window-title BAEKCO Galaxy Mirroring"]
         try? k.run(); k.waitUntilExit()
     }
 
     // Dock 아이콘 클릭 → 미러링 창을 앞으로
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows f: Bool) -> Bool {
+        bringMirrorToFront()
+        return false
+    }
+
+    func bringMirrorToFront() {
         let a = Process()
         a.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         a.arguments = ["-e", "tell application \"System Events\" to set frontmost of (first process whose name is \"scrcpy\") to true"]
         try? a.run()
-        return false
     }
 
     // ── 사진 가져오기 (폰 → 맥) ──────────────────────────────

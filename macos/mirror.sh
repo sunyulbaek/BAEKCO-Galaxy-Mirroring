@@ -35,8 +35,25 @@ fi
 command -v scrcpy >/dev/null || { alert "scrcpy가 설치되어 있지 않습니다. 터미널에서: brew install scrcpy"; exit 1; }
 command -v adb    >/dev/null || { alert "adb가 없습니다. 터미널에서: brew install --cask android-platform-tools"; exit 1; }
 
-if [ -z "$DRY_RUN" ] && pgrep -x scrcpy >/dev/null; then
-  notify "이미 미러링 창이 열려 있습니다"; exit 0
+# ── 창은 항상 1개만 ──
+# 앱을 닫고 다시 열면 이전 실행의 스크립트가 남아 있다가 뒤늦게 두 번째 창을 띄울 수 있음
+# → 가장 최근 실행만 남기고, 이전 스크립트(하위 프로세스 포함)와 이전 미러링 창은 정리
+PIDFILE="$HOME/.baekco-mirroring.pid"
+OUR_WINDOW="scrcpy .*--window-title BAEKCO Galaxy Mirroring"
+kill_tree() { local c; for c in $(pgrep -P "$1"); do kill_tree "$c"; done; kill "$1" 2>/dev/null; }
+if [ -z "$DRY_RUN" ]; then
+  for OLD in $(pgrep -f "^/bin/bash .*BAEKCO Galaxy Mirroring.*/mirror\.sh"); do
+    # $$ 자신과 그 하위 셸은 제외
+    [ "$OLD" = "$$" ] && continue
+    [ "$(ps -o ppid= -p "$OLD" | tr -d ' ')" = "$$" ] && continue
+    # adb 서버는 이전 스크립트의 자식일 수 있으므로 건드리지 않음
+    for C in $(pgrep -P "$OLD"); do
+      ps -o command= -p "$C" | grep -q "adb nodaemon" || kill_tree "$C"
+    done
+    kill "$OLD" 2>/dev/null; echo "stopped previous run: $OLD"
+  done
+  pkill -f "$OUR_WINDOW" && { echo "closed previous window"; sleep 1; }
+  echo $$ > "$PIDFILE"
 fi
 
 # adb 서버를 데몬(fork-server)으로 띄우면 macOS 로컬 네트워크 권한이 빠져 'No route to host'가 남
@@ -185,4 +202,7 @@ for i in 1 2 3 4 5; do
   case "$S" in *:*) adb disconnect "$S" >/dev/null 2>&1; adb connect "$S" >/dev/null 2>&1 ;; esac
   sleep 1
 done
+# 창을 띄우기 직전 한 번 더 확인: 더 최근 실행이 있거나 앱이 이미 종료됐으면 띄우지 않음
+[ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] || { echo "newer run exists - exit"; exit 0; }
+if [ -n "$APP_PID" ] && ! kill -0 "$APP_PID" 2>/dev/null; then echo "app already closed - exit"; exit 0; fi
 scrcpy -s "$S" "${SCRCPY_OPTS[@]}" || alert "미러링 실행 실패. 로그: ~/Library/Logs/BAEKCO-Galaxy-Mirroring.log"
